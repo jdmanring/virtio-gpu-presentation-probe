@@ -1,16 +1,16 @@
 #!/bin/bash
 # SPDX-License-Identifier: MIT
-# virtio-gpu-presentation-probe.sh — host-side display-presentation probe for libvirt/QEMU
+# virtio-gpu-presentation-probe.sh: host-side display-presentation probe for libvirt/QEMU
 # guests with GL displays (virtio-vga-gl / virtio-gpu-gl with blob=on), where both
 # `virsh screenshot` and QMP screendump fail with "no surface" (blob resources scan
 # out via dmabuf; there is no main-memory surface to dump).
 #
-# Counts QEMU virtio_gpu_cmd_res_flush trace events — the guest→host "present this
-# rectangle" command — over a measurement window while a damage generator runs in
+# Counts QEMU virtio_gpu_cmd_res_flush trace events (the guest-to-host "present
+# this rectangle" command) over a measurement window while a damage generator runs in
 # the guest session. A session that renders but never presents produces zero events
 # while in-guest screenshots look perfect. Calibration from the origin case (see
-# README): presenting ≈ 1800 events/30 s, broken = 0. Idle desktops are static —
-# the damage generator is not optional.
+# README): presenting is ~1800 events/30 s, broken is 0. Idle desktops are static,
+# so the damage generator is not optional.
 #
 # Usage:  virtio-gpu-presentation-probe.sh <vm-name> <guest-ssh> [label] [window-seconds]
 # Output: "<label> FLUSHES=<n> RATE=<n>/s SESSION=<up|down>"
@@ -37,7 +37,7 @@
 # One-time host setup (the only step the script cannot do for itself):
 #   sudo setfacl -m u:$USER:r /var/log/libvirt/qemu/<vm>.log
 # The ACL is per-inode: virtlogd recreates the file on reopen (VM restart, log
-# reopen), which silently drops it — re-grant when the probe exits 2. Trace arming
+# reopen), which silently drops it; re-grant when the probe exits 2. Trace arming
 # is done by the script on every run; trace state dying with the QEMU process is
 # therefore harmless.
 set -u
@@ -57,7 +57,7 @@ DAMAGE_CMD=${DAMAGE_CMD:-"XAUTH=\$(ls -t $XAUTH_GLOB 2>/dev/null | head -1); DIS
 
 # fail-fast guest reachability check: distinguish "unreachable" from "no session"
 if ! ssh -o ConnectTimeout=5 -o BatchMode=yes "$GUEST" true 2>/dev/null; then
-  echo "ERROR: guest $GUEST unreachable over ssh (or no key-based auth — the probe needs it)" >&2; exit 2
+  echo "ERROR: guest $GUEST unreachable over ssh (or no key-based auth; the probe needs it)" >&2; exit 2
 fi
 
 # arm the trace event (idempotent), disarm on exit so the QEMU log stops growing
@@ -79,12 +79,12 @@ echo "session $up; settling 10 s..." >&2
 sleep 10  # settle: let the login-transition flush burst pass
 
 # damage generator for the whole window. The default generator's failure would be
-# silent (backgrounded, output discarded) and an idle desktop measures ~0 flushes —
-# indistinguishable from broken — so pre-flight it when it is the default.
+# silent (backgrounded, output discarded) and an idle desktop measures ~0 flushes,
+# indistinguishable from broken, so pre-flight it when it is the default.
 if [ -z "${DAMAGE_CMD_OVERRIDDEN:-}" ]; then
   # shellcheck disable=SC2029  # client-side expansion of XAUTH_GLOB is intended
   if ! ssh "$GUEST" "command -v glxgears >/dev/null && ls -t $XAUTH_GLOB >/dev/null 2>&1"; then
-    echo "ERROR: default damage generator cannot run in guest (glxgears missing, or no xauth matching $XAUTH_GLOB) — a healthy idle desktop would read as broken. Install mesa-demos or set DAMAGE_CMD." >&2
+    echo "ERROR: default damage generator cannot run in guest (glxgears missing, or no xauth matching $XAUTH_GLOB); a healthy idle desktop would read as broken. Install mesa-demos or set DAMAGE_CMD." >&2
     exit 2
   fi
 fi
@@ -97,7 +97,7 @@ start=$(wc -l < "$LOG")
 sleep "$WIN"
 end=$(wc -l < "$LOG")
 if [ "$end" -lt "$start" ]; then
-  echo "ERROR: $LOG shrank during the window (rotated/truncated) — rerun" >&2; exit 2
+  echo "ERROR: $LOG shrank during the window (rotated/truncated), rerun" >&2; exit 2
 fi
 n=$(sed -n "$((start+1)),${end}p" "$LOG" | grep -c virtio_gpu_cmd_res_flush)
 
