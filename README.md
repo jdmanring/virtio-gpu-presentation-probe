@@ -32,8 +32,8 @@ The failure mode is real, not hypothetical. This probe was written to bisect an 
 server regression ([XLibre commit `ad1d4a28`](https://github.com/X11Libre/xserver/commit/ad1d4a28da71e58448707c62c167633630324186))
 where kwin composited and rendered normally but no frame was ever flushed to the
 scanout (the modesetting driver presents composited output through glamor, and the
-commit broke glamor's GLX vendor initialization, taking the present path with it). Every screenshot mechanism reported a healthy
-desktop. The screen was black.
+commit broke glamor's GLX vendor initialization, taking the present path with it).
+Every screenshot mechanism reported a healthy desktop. The screen was black.
 
 ## How it works
 
@@ -158,6 +158,12 @@ presented?
 
 ## Test coverage
 
+Tested environment: Linux host (the script needs setfacl, virtlogd's log layout,
+and virsh, so the host side is Linux-only), QEMU 11.0.2, libvirt 12.5.0, bash 5.
+The measured rates and the screendump A/B result are facts about this stack; if
+your QEMU behaves differently, especially around screendump, that is worth
+reporting here and upstream.
+
 Every path was exercised end-to-end against a live libvirt domain (2026-07-12), not
 just the happy one:
 
@@ -187,7 +193,7 @@ template.
 ## Contributing
 
 Bug reports and portability fixes (other display managers, other session types) are
-welcome. Scope is deliberately frozen: virtio-gpu only. Passthrough has no virtio
+welcome; CI runs shellcheck on both scripts, so run it on your patch first. Scope is deliberately frozen: virtio-gpu only. Passthrough has no virtio
 boundary for the host to observe, and QXL domains don't need a probe, since
 screendump works there. Feature requests that widen the scope will be declined with
 thanks.
