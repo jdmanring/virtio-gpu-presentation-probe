@@ -110,8 +110,9 @@ IS presenting, so suspect the host viewer or display channel instead.
 
 openQA verifies guest screens by matching screenshots against reference images it
 calls needles ([openQA documentation, "Needles"](https://open.qa/docs/#_needles)).
-Avocado-VT captures guest screens with QEMU screendump, via its
-`--take-screendumps` option ([Avocado-VT Getting Started](https://avocado-vt.readthedocs.io/en/latest/GetStartedGuide.html)).
+Avocado-VT captures guest screens with QEMU screendump, from a periodic
+screendump thread in its VM handling
+([virttest/env_process.py](https://github.com/avocado-framework/avocado-vt/blob/master/virttest/env_process.py)).
 Both therefore depend on QEMU's display capture. Screendump is verified broken on
 GL virtio domains (this repo's origin case, and the reason this tool exists); whether
 openQA's VNC-based capture survives blob scanouts was not tested here. Independent
