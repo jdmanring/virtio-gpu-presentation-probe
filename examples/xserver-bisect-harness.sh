@@ -11,6 +11,8 @@ THRESH=100   # good >= THRESH flushes/30s (calibration: good=1801, bad=0)
 ssh "$GUEST" 'cd /root/xlibre-master && git bisect reset >/dev/null 2>&1; git bisect start 9a8fcbd xlibre-xserver-25.1.8' || exit 1
 # ensure SDDM points at the bisect prefix for the whole run
 ssh "$GUEST" 'printf "[X11]\nServerPath=/opt/xlibre-master/bin/Xorg\nServerArguments=-nolisten tcp\n" > /etc/sddm.conf.d/10-xlibre.conf'
+# autologin: each display-manager restart brings up a real composited session unattended
+ssh "$GUEST" 'printf "[Autologin]\nUser=james\nSession=plasmax11\nRelogin=false\n" > /etc/sddm.conf.d/20-autologin-bisect.conf'
 
 for step in $(seq 1 14); do
   cur=$(ssh "$GUEST" 'cd /root/xlibre-master && git rev-parse --short HEAD')
@@ -31,6 +33,9 @@ rm -rf build && meson setup build -Dprefix=/opt/xlibre-master -Dxorg=true -Dxnes
     echo "step $step: $cur BUILD-FAIL -> skip"
     out=$(ssh "$GUEST" 'cd /root/xlibre-master && git bisect skip 2>&1')
   else
+    # restart the display manager so the probe measures THIS step's freshly
+    # installed server, not the one still running from the previous step
+    ssh "$GUEST" 'dinitctl restart sddm'
     res=$("$PROBE" "$PROBE_VM" "$GUEST" "step$step-$cur")
     echo "$res"
     n=$(echo "$res" | sed -n 's/.*FLUSHES=\([0-9]*\).*/\1/p')

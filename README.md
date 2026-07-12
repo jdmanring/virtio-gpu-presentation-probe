@@ -30,8 +30,9 @@ row during a bisect.
 
 The failure mode is real, not hypothetical. This probe was written to bisect an X
 server regression ([XLibre commit `ad1d4a28`](https://github.com/X11Libre/xserver/commit/ad1d4a28da71e58448707c62c167633630324186))
-where kwin composited and rendered normally but the modesetting driver never
-flushed a frame to the scanout. Every screenshot mechanism reported a healthy
+where kwin composited and rendered normally but no frame was ever flushed to the
+scanout (the modesetting driver presents composited output through glamor, and the
+commit broke glamor's GLX vendor initialization, taking the present path with it). Every screenshot mechanism reported a healthy
 desktop. The screen was black.
 
 ## How it works

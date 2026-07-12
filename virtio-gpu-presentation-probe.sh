@@ -50,8 +50,10 @@ LOG=${QEMU_LOG:-/var/log/libvirt/qemu/$VM.log}
 SESSION_PROC=${SESSION_PROC:-kwin_x11}
 XAUTH_GLOB=${XAUTH_GLOB:-/tmp/xauth_*}
 THRESHOLD=${THRESHOLD:-100}
-[ -n "${DAMAGE_CMD:-}" ] && DAMAGE_CMD_OVERRIDDEN=1
+[ -n "${DAMAGE_CMD:-}" ] && DAMAGE_CMD_OVERRIDDEN=1  # empty string = use the default
 DAMAGE_CMD=${DAMAGE_CMD:-"XAUTH=\$(ls -t $XAUTH_GLOB 2>/dev/null | head -1); DISPLAY=:0 XAUTHORITY=\$XAUTH timeout $((WIN+2)) glxgears"}
+
+case $WIN in ''|*[!0-9]*|0) echo "ERROR: window-seconds must be a positive integer (got '$WIN')" >&2; exit 2;; esac
 
 [ -r "$LOG" ] || { echo "ERROR: $LOG not readable (setfacl needed, see header)" >&2; exit 2; }
 
@@ -66,6 +68,7 @@ if ! virsh --connect "$VIRSH_URI" qemu-monitor-command --hmp "$VM" \
   echo "ERROR: cannot arm trace event on $VM via $VIRSH_URI" >&2; exit 2
 fi
 trap 'virsh --connect "$VIRSH_URI" qemu-monitor-command --hmp "$VM" "trace-event virtio_gpu_cmd_res_flush off" >/dev/null 2>&1' EXIT
+trap 'exit 130' INT TERM  # so the EXIT trap disarms the trace on Ctrl-C too
 
 # wait for the graphical session (up to 60 s)
 echo "waiting for guest session ($SESSION_PROC, up to 60 s)..." >&2
@@ -96,6 +99,8 @@ echo "measuring ${WIN}s window..." >&2
 start=$(wc -l < "$LOG")
 sleep "$WIN"
 end=$(wc -l < "$LOG")
+# catches shrinkage only; a rotate-then-regrow past $start inside one window would
+# miscount silently (narrow enough to accept, but know it exists)
 if [ "$end" -lt "$start" ]; then
   echo "ERROR: $LOG shrank during the window (rotated/truncated), rerun" >&2; exit 2
 fi
