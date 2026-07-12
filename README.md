@@ -42,25 +42,30 @@ guest's own view of the world can lie to you.
 
 ## Usage
 
-One-time per QEMU process (trace state and the log ACL both die with the process;
-virtlogd also recreates the log file on reopen, which silently drops the ACL):
+One-time host setup — the only step the script cannot do for itself (the ACL is
+per-inode and silently dies whenever virtlogd recreates the log file; re-grant when
+the probe exits 2):
 
     sudo setfacl -m u:$USER:r /var/log/libvirt/qemu/<vm>.log
-    virsh qemu-monitor-command --hmp <vm> "trace-event virtio_gpu_cmd_res_flush on"
 
-Then:
+Then (the script arms the QEMU trace event itself on every run):
 
     ./vm-presentation-probe.sh <vm-name> root@<guest-ip> [label] [window-seconds]
-    myvm FLUSHES=1801 SESSION=up
+    myvm FLUSHES=1800 RATE=60/s SESSION=up
 
 Exit codes are part of the contract: 0 presenting, 1 not presenting, 2 setup or
 session failure. That makes it usable directly as a `git bisect run` oracle or a CI
-gate without parsing the output. `SESSION_PROC` (default `kwin_x11`) selects the
-process that marks the session as up; `THRESHOLD` (default 100 events/window) sets
-the presenting cutoff.
+gate without parsing the output.
 
-Requirements in the guest: sshd reachable as root (or adapt), glxgears
-(mesa-demos/mesa-utils).
+Everything guest- or host-specific is an environment override, documented in the
+script header: `VIRSH_URI` (non-system libvirt), `QEMU_LOG` (nonstandard log path),
+`SESSION_PROC` (non-KDE guests), `XAUTH_GLOB` (non-SDDM display managers), and
+`DAMAGE_CMD` — the whole damage generator is replaceable, which is also the hook for
+Wayland guest sessions (an example is in the header). `THRESHOLD` sets the
+presenting cutoff (default 100 events/window against a measured signal of ~1800 vs 0).
+
+Requirements in the guest: reachable sshd, and glxgears (mesa-demos/mesa-utils)
+unless you replace `DAMAGE_CMD`.
 
 ## Why not an existing tool
 
