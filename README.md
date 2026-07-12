@@ -1,4 +1,4 @@
-# virtio-presentation-probe
+# virtio-gpu-presentation-probe
 
 Answers one question about a QEMU/KVM guest with accelerated graphics: is the guest
 actually presenting frames to the host, or does it only think it is?
@@ -50,7 +50,7 @@ the probe exits 2):
 
 Then (the script arms the QEMU trace event itself on every run):
 
-    ./vm-presentation-probe.sh <vm-name> root@<guest-ip> [label] [window-seconds]
+    ./virtio-gpu-presentation-probe.sh <vm-name> root@<guest-ip> [label] [window-seconds]
     myvm FLUSHES=1800 RATE=60/s SESSION=up
 
 Exit codes are part of the contract: 0 presenting, 1 not presenting, 2 setup or

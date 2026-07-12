@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: MIT
-# vm-presentation-probe.sh — host-side display-presentation probe for libvirt/QEMU
+# virtio-gpu-presentation-probe.sh — host-side display-presentation probe for libvirt/QEMU
 # guests with GL displays (virtio-vga-gl / virtio-gpu-gl with blob=on), where both
 # `virsh screenshot` and QMP screendump fail with "no surface" (blob resources scan
 # out via dmabuf; there is no main-memory surface to dump).
@@ -12,7 +12,7 @@
 # README): presenting ≈ 1800 events/30 s, broken = 0. Idle desktops are static —
 # the damage generator is not optional.
 #
-# Usage:  vm-presentation-probe.sh <vm-name> <guest-ssh> [label] [window-seconds]
+# Usage:  virtio-gpu-presentation-probe.sh <vm-name> <guest-ssh> [label] [window-seconds]
 # Output: "<label> FLUSHES=<n> RATE=<n>/s SESSION=<up|down>"
 # Exit:   0 presenting (>= THRESHOLD events), 1 not presenting, 2 setup/session error
 #         (fits `git bisect run`: 0=good, 1=bad; wrap exit 2 into 125 for skip)
