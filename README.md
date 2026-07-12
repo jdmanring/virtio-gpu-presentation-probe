@@ -103,37 +103,50 @@ rather than virglrenderer or QEMU display code, and attach the probe line plus t
 guest's X or compositor log to the bug. Exit 0 with a black viewer means the guest
 IS presenting, so suspect the host viewer or display channel instead.
 
-## Why not an existing tool
+## Relation to existing tools
 
-Checked before writing this (2026-07-12), and again before publishing.
+openQA verifies guest screens by matching screenshots against reference images it
+calls needles ([openQA documentation, "Needles"](https://open.qa/docs/#_needles)).
+Avocado-VT captures guest screens with QEMU screendump, via its
+`--take-screendumps` option ([Avocado-VT Getting Started](https://avocado-vt.readthedocs.io/en/latest/GetStartedGuide.html)).
+Both therefore depend on QEMU's display capture. Screendump is verified broken on
+blob-GL domains (this repo's origin case, and the reason this tool exists); whether
+openQA's VNC-based capture survives blob scanouts was not tested here. Independent
+of that, both frameworks answer a different question, "does the screen match a
+reference", where this probe answers "is presentation traffic flowing at all".
 
-openQA and Avocado-VT, the two established VM screen-testing frameworks, watch the
-guest screen through QEMU's display capture: VNC framebuffer matching and
-screendump respectively. The screendump side is verified broken on blob-GL domains
-(this repo's origin case). The VNC framebuffer path was not tested here and may or
-may not survive blob scanouts. Either way, both answer a different question (does
-the screen match a reference) than this one (is presentation traffic flowing).
+QEMU has no screendump readback for blob/dmabuf scanouts: the series that added
+blob scanout support ([Osipenko, "virtio-gpu: Support blob scanout using dmabuf fd"](https://www.mail-archive.com/qemu-devel@nongnu.org/msg1049965.html))
+covers display, not capture. Upstream expected screendump to work with egl-headless,
+which copies rendered frames back to a memory surface
+([Lureau, qemu-discuss, "egl-headless display screenshot"](https://www.mail-archive.com/qemu-discuss@nongnu.org/msg08354.html));
+with blob=on that copy-back path is bypassed and screendump returns "no surface"
+(this repo's origin case). A screendump fix in QEMU would be the right long-term
+answer. Even with one, a screenshot of a static-but-correct screen cannot
+distinguish "presenting" from "presented once and stopped", which an event rate can.
 
-QEMU itself has no screendump readback for blob/dmabuf scanouts. The blob-scanout
-series added display support without a readback path. A screendump fix in QEMU is
-the right long-term answer and has been requested. Even with it, a screenshot of a
-static-but-correct screen cannot distinguish "presenting" from "presented once and
-stopped", which the event rate can.
+DRM CRC checks, the kernel's frame-verification mechanism used by igt-gpu-tools
+([kernel documentation, "Display CRC Support"](https://docs.kernel.org/gpu/drm-uapi.html)),
+run on the guest side of the virtio boundary, where this failure is invisible by
+construction: the guest believes it presented. In-guest tracing of the virtio_gpu
+driver observes the same commands but from the same untrusted side. This probe sits
+on the host, at the transport, which is the first place the truth is observable.
 
-IGT/DRM CRC checks run on the guest side of the boundary, where this failure is
-invisible by construction. In-guest ftrace on the virtio_gpu driver observes the
-same commands, but from the side that trusts the guest kernel's view of the
-transport. Searching GitHub for the trace event name finds hypervisor source code
-(QEMU, crosvm, kernel headers) and no tooling.
+I found no existing tool that measures this. If one exists, file an issue and I
+will link it here.
 
-The need is easy to document. "virgl/GL guest shows black screen, how do I tell
-what's wrong" threads recur for years with no better advice than toggling settings:
-Arch BBS [264920](https://bbs.archlinux.org/viewtopic.php?id=264920) and
-[302370](https://bbs.archlinux.org/viewtopic.php?id=302370),
-[Gentoo](https://forums.gentoo.org/viewtopic-p-8467678.html),
-[UTM #4941](https://github.com/utmapp/UTM/issues/4941),
-[cockpit-machines #547](https://github.com/cockpit-project/cockpit-machines/discussions/547).
-The honest answer to most of them starts with the question this tool answers.
+The need is documented by its absence. Black-screen-with-virgl threads recur for
+years and resolve, when they resolve at all, by guesswork: a GNOME Boxes bug
+identified only after exhausting configuration changes
+([Arch BBS 264920](https://bbs.archlinux.org/viewtopic.php?id=264920)), a known
+NVIDIA-host incompatibility found via Reddit hearsay
+([Arch BBS 302370](https://bbs.archlinux.org/viewtopic.php?id=302370)), a
+compositor conflict isolated by trial and error
+([Gentoo forums](https://forums.gentoo.org/viewtopic-p-8467678.html)), and GL
+display modes that plainly do not work
+([UTM #4941](https://github.com/utmapp/UTM/issues/4941)). None of those threads had
+a way to answer the first question a display developer would ask: is anything being
+presented?
 
 ## Test coverage
 
