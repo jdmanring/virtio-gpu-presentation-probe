@@ -27,7 +27,12 @@
 #                 window: use `timeout <window+2>` matching your window-seconds. For
 #                 a Wayland guest session point it inside the session, e.g.:
 #                 DAMAGE_CMD='sudo -u me env WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 timeout 32 eglgears_wayland'
-#   THRESHOLD     events/window counted as presenting   (default 100)
+#   THRESHOLD     events/window counted as presenting (default 100). This is
+#                 per-WINDOW, not per-second: a presenting session measures
+#                 ~60/s, so scale THRESHOLD down for windows under ~5 s.
+#
+# Do not run two probes against the same VM concurrently: the trace event is
+# per-domain, and whichever probe exits first disarms it mid-window for the other.
 #
 # One-time host setup (the only step the script cannot do for itself):
 #   sudo setfacl -m u:$USER:r /var/log/libvirt/qemu/<vm>.log
@@ -45,6 +50,7 @@ LOG=${QEMU_LOG:-/var/log/libvirt/qemu/$VM.log}
 SESSION_PROC=${SESSION_PROC:-kwin_x11}
 XAUTH_GLOB=${XAUTH_GLOB:-/tmp/xauth_*}
 THRESHOLD=${THRESHOLD:-100}
+[ -n "${DAMAGE_CMD:-}" ] && DAMAGE_CMD_OVERRIDDEN=1
 DAMAGE_CMD=${DAMAGE_CMD:-"XAUTH=\$(ls -t $XAUTH_GLOB 2>/dev/null | head -1); DISPLAY=:0 XAUTHORITY=\$XAUTH timeout $((WIN+2)) glxgears"}
 
 [ -r "$LOG" ] || { echo "ERROR: $LOG not readable (setfacl needed, see header)" >&2; exit 2; }
@@ -72,7 +78,16 @@ done
 echo "session $up; settling 10 s..." >&2
 sleep 10  # settle: let the login-transition flush burst pass
 
-# damage generator for the whole window
+# damage generator for the whole window. The default generator's failure would be
+# silent (backgrounded, output discarded) and an idle desktop measures ~0 flushes —
+# indistinguishable from broken — so pre-flight it when it is the default.
+if [ -z "${DAMAGE_CMD_OVERRIDDEN:-}" ]; then
+  # shellcheck disable=SC2029  # client-side expansion of XAUTH_GLOB is intended
+  if ! ssh "$GUEST" "command -v glxgears >/dev/null && ls -t $XAUTH_GLOB >/dev/null 2>&1"; then
+    echo "ERROR: default damage generator cannot run in guest (glxgears missing, or no xauth matching $XAUTH_GLOB) — a healthy idle desktop would read as broken. Install mesa-demos or set DAMAGE_CMD." >&2
+    exit 2
+  fi
+fi
 # shellcheck disable=SC2029  # client-side expansion of DAMAGE_CMD is intended
 ssh "$GUEST" "($DAMAGE_CMD) >/dev/null 2>&1 &" 2>/dev/null
 sleep 1

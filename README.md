@@ -80,7 +80,13 @@ script header: `VIRSH_URI` (non-system libvirt), `QEMU_LOG` (nonstandard log pat
 `SESSION_PROC` (non-KDE guests), `XAUTH_GLOB` (non-SDDM display managers), and
 `DAMAGE_CMD` — the whole damage generator is replaceable, which is also the hook for
 Wayland guest sessions (an example is in the header). `THRESHOLD` sets the
-presenting cutoff (default 100 events/window against a measured signal of ~1800 vs 0).
+presenting cutoff (default 100 events per window against a measured signal of ~60/s
+vs 0 — it is per-window, so scale it down for windows under ~5 s). The default
+damage generator is pre-flighted (glxgears present, xauth found) because its silent
+failure on an idle desktop would be indistinguishable from a broken guest; if you
+override `DAMAGE_CMD`, that check is yours. Don't run two probes against the same
+VM at once — the first to exit disarms the shared trace event mid-window for the
+other.
 
 Requirements in the guest: reachable sshd with key-based auth, and glxgears (mesa-demos/mesa-utils)
 unless you replace `DAMAGE_CMD`.
