@@ -57,12 +57,14 @@ fi
 # wait for the graphical session (up to 60 s)
 up=down
 for _ in $(seq 30); do
+  # shellcheck disable=SC2029  # client-side expansion of SESSION_PROC is intended
   if ssh "$GUEST" "pgrep -x $SESSION_PROC >/dev/null" 2>/dev/null; then up=up; break; fi
   sleep 2
 done
 sleep 10  # settle: let the login-transition flush burst pass
 
 # damage generator for the whole window
+# shellcheck disable=SC2029  # client-side expansion of DAMAGE_CMD is intended
 ssh "$GUEST" "($DAMAGE_CMD) >/dev/null 2>&1 &" 2>/dev/null
 sleep 1
 

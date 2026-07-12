@@ -24,7 +24,8 @@ if "while (pos < len)" in s:
     open(p,"w").write(s)
 EOF
 rm -rf build && meson setup build -Dprefix=/opt/xlibre-master -Dxorg=true -Dxnest=false -Dxvfb=false -Dglamor=true -Dudev=true -Dsystemd_logind=false -Dseatd_libseat=false -Dsuid_wrapper=true -Dxkb_dir=/usr/share/X11/xkb -Dxkb_output_dir=/var/lib/xkb -Dlog_dir=/var/local/log >/tmp/bisect-build.log 2>&1 && ninja -C build >>/tmp/bisect-build.log 2>&1 && ninja -C build install >>/tmp/bisect-build.log 2>&1'
-  if [ $? -ne 0 ]; then
+  build_rc=$?
+  if [ $build_rc -ne 0 ]; then
     echo "step $step: $cur BUILD-FAIL -> skip"
     out=$(ssh $GUEST 'cd /root/xlibre-master && git bisect skip 2>&1')
   else
