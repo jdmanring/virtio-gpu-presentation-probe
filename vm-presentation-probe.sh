@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
 # vm-presentation-probe.sh — objective host-side display-presentation probe for
 # libvirt/QEMU guests with GL displays (virtio-vga-gl blob=on + egl-headless),
 # where BOTH `virsh screenshot` and QMP screendump fail with "no surface"
@@ -21,19 +22,25 @@
 #   GUEST: glxgears installed (mesa-demos/mesa-utils); sshd root key.
 #
 # Usage: vm-presentation-probe.sh <vm-name> <guest-ssh> [label] [window-seconds]
-# Output: "<label> FLUSHES=<n> SESSION=<up|down>"  (n >= ~100/30s => presenting)
+# Output: "<label> FLUSHES=<n> SESSION=<up|down>"
+# Exit:   0 presenting (>= THRESHOLD events), 1 not presenting, 2 setup error
+#         (fits git bisect run: 0=good, 1=bad; use 125 wrapper for skip)
+# Env:    SESSION_PROC  process that marks the session as up (default kwin_x11)
+#         THRESHOLD     events/window counted as presenting (default 100)
 set -u
 VM=${1:?vm name}
+SESSION_PROC=${SESSION_PROC:-kwin_x11}
+THRESHOLD=${THRESHOLD:-100}
 GUEST=${2:?guest ssh target, e.g. root@192.168.122.21}
 LABEL=${3:-$VM}
 WIN=${4:-30}
 LOG=/var/log/libvirt/qemu/$VM.log
-[ -r "$LOG" ] || { echo "ERROR: $LOG not readable (setfacl needed)"; exit 2; }
+[ -r "$LOG" ] || { echo "ERROR: $LOG not readable (setfacl needed)" >&2; exit 2; }
 
 # wait for an X/graphical session (kwin_x11 today; extend for other WMs)
 up=down
 for i in $(seq 30); do
-  if ssh "$GUEST" 'pgrep -x kwin_x11 >/dev/null' 2>/dev/null; then up=up; break; fi
+  if ssh "$GUEST" "pgrep -x $SESSION_PROC >/dev/null" 2>/dev/null; then up=up; break; fi
   sleep 2
 done
 sleep 10  # settle: let login-transition flush burst pass
@@ -44,3 +51,5 @@ sleep "$WIN"
 end=$(wc -l < "$LOG")
 n=$(sed -n "$((start+1)),${end}p" "$LOG" | grep -c virtio_gpu_cmd_res_flush)
 echo "$LABEL FLUSHES=$n SESSION=$up"
+[ "$up" = up ] || exit 2
+[ "$n" -ge "$THRESHOLD" ]

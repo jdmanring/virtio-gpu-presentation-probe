@@ -53,9 +53,14 @@ Then:
     ./vm-presentation-probe.sh <vm-name> root@<guest-ip> [label] [window-seconds]
     myvm FLUSHES=1801 SESSION=up
 
+Exit codes are part of the contract: 0 presenting, 1 not presenting, 2 setup or
+session failure. That makes it usable directly as a `git bisect run` oracle or a CI
+gate without parsing the output. `SESSION_PROC` (default `kwin_x11`) selects the
+process that marks the session as up; `THRESHOLD` (default 100 events/window) sets
+the presenting cutoff.
+
 Requirements in the guest: sshd reachable as root (or adapt), glxgears
-(mesa-demos/mesa-utils). The session-up check currently waits for `kwin_x11`; change
-one pgrep if your guest runs something else.
+(mesa-demos/mesa-utils).
 
 ## Why not an existing tool
 
