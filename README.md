@@ -1,5 +1,8 @@
 # virtio-gpu-presentation-probe
 
+[![shellcheck](https://github.com/jdmanring/virtio-gpu-presentation-probe/actions/workflows/shellcheck.yml/badge.svg)](https://github.com/jdmanring/virtio-gpu-presentation-probe/actions/workflows/shellcheck.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 Answers one question about a QEMU/KVM guest with accelerated graphics: is the guest
 actually presenting frames to the host, or does it only think it is?
 
@@ -39,6 +42,13 @@ Measured numbers from the origin case, identical guest and configuration:
 
 The count is taken on the host, at the virtio transport, after the point where the
 guest's own view of the world can lie to you.
+
+## Install
+
+It's one file with no dependencies beyond bash, ssh, and virsh:
+
+    curl -O https://raw.githubusercontent.com/jdmanring/virtio-gpu-presentation-probe/main/virtio-gpu-presentation-probe.sh
+    chmod +x virtio-gpu-presentation-probe.sh
 
 ## Usage
 
@@ -122,6 +132,13 @@ loop "good". The count is still printed; the verdict is withheld.
 good|bad`). It found the regressing commit in 9 steps with no one watching the
 screen. Paths and meson options in it are specific to that hunt; treat it as a
 template.
+
+## Contributing
+
+Bug reports and portability fixes (other display managers, other session types) are
+welcome. Scope is deliberately frozen: virtio-gpu only. Passthrough has no virtio
+boundary for the host to observe, and QXL domains don't need a probe — screendump
+works there. Feature requests that widen the scope will be declined with thanks.
 
 ## License
 
