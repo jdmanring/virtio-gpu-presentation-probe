@@ -8,14 +8,17 @@ actually presenting frames to the host, or does it only think it is?
 
 ## Problem
 
-On guests configured with `virtio-gpu-gl` or `virtio-vga-gl` and `blob=on` (which
-Venus/Vulkan and OpenGL 4.6 require, per the
+On guests using QEMU's GL-accelerated virtio graphics (`virtio-gpu-gl` or
+`virtio-vga-gl`, commonly with `blob=on`, which Venus/Vulkan and OpenGL 4.6
+require per the
 [QEMU virtio-gpu documentation](https://www.qemu.org/docs/master/system/devices/virtio/virtio-gpu.html)),
 none of the usual inspection methods work.
 
-`virsh screenshot` and QMP `screendump` fail with `no surface`, because blob
-resources scan out through dmabuf and never populate the main-memory display
-surface that screendump reads. Anything built on screendump breaks with them.
+`virsh screenshot` and QMP `screendump` fail with `no surface`. This was A/B
+tested on the origin guest with `blob=on` and `blob=off` (2026-07-12): both fail,
+so the breakage follows the GL scanout path itself, where frames travel as
+dmabufs and no main-memory display surface is populated for screendump to read.
+Anything built on screendump breaks with it.
 
 Screenshots taken inside the guest (`xwd`, `import`, compositor tools) are worse
 than useless for this question. A guest can render every frame correctly to its own
@@ -110,7 +113,7 @@ calls needles ([openQA documentation, "Needles"](https://open.qa/docs/#_needles)
 Avocado-VT captures guest screens with QEMU screendump, via its
 `--take-screendumps` option ([Avocado-VT Getting Started](https://avocado-vt.readthedocs.io/en/latest/GetStartedGuide.html)).
 Both therefore depend on QEMU's display capture. Screendump is verified broken on
-blob-GL domains (this repo's origin case, and the reason this tool exists); whether
+GL virtio domains (this repo's origin case, and the reason this tool exists); whether
 openQA's VNC-based capture survives blob scanouts was not tested here. Independent
 of that, both frameworks answer a different question, "does the screen match a
 reference", where this probe answers "is presentation traffic flowing at all".
@@ -119,11 +122,14 @@ QEMU has no screendump readback for blob/dmabuf scanouts: the series that added
 blob scanout support ([Osipenko, "virtio-gpu: Support blob scanout using dmabuf fd"](https://www.mail-archive.com/qemu-devel@nongnu.org/msg1049965.html))
 covers display, not capture. Upstream expected screendump to work with egl-headless,
 which copies rendered frames back to a memory surface
-([Lureau, qemu-discuss, "egl-headless display screenshot"](https://www.mail-archive.com/qemu-discuss@nongnu.org/msg08354.html));
-with blob=on that copy-back path is bypassed and screendump returns "no surface"
-(this repo's origin case). A screendump fix in QEMU would be the right long-term
-answer. Even with one, a screenshot of a static-but-correct screen cannot
-distinguish "presenting" from "presented once and stopped", which an event rate can.
+([Lureau, qemu-discuss, "egl-headless display screenshot"](https://www.mail-archive.com/qemu-discuss@nongnu.org/msg08354.html)).
+On the origin guest (virtio-vga-gl with egl-headless, QEMU via libvirt) that does
+not hold today: screendump returns "no surface" with blob=on and with blob=off,
+A/B tested 2026-07-12. Whether that is a regression against Lureau's description
+or was always true of the virgl scanout path is a question for QEMU upstream. A
+screendump fix in QEMU would be the right long-term answer. Even with one, a
+screenshot of a static-but-correct screen cannot distinguish "presenting" from
+"presented once and stopped", which an event rate can.
 
 DRM CRC checks, the kernel's frame-verification mechanism used by igt-gpu-tools
 ([kernel documentation, "Display CRC Support"](https://docs.kernel.org/gpu/drm-uapi.html)),
