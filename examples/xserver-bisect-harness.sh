@@ -3,7 +3,8 @@
 # Range: xlibre-xserver-25.1.8 (good) .. 9a8fcbd (bad). Probe: virtio flush count.
 set -u
 GUEST=root@192.168.122.21
-PROBE=/home/james/.claude/jobs/8f5013da/tmp/probe.sh
+PROBE=${PROBE:-$(dirname "$0")/../virtio-gpu-presentation-probe.sh}
+PROBE_VM=${PROBE_VM:-chimera}
 THRESH=100   # good >= THRESH flushes/30s (calibration: good=1801, bad=0)
 
 ssh $GUEST 'cd /root/xlibre-master && git bisect reset >/dev/null 2>&1; git bisect start 9a8fcbd xlibre-xserver-25.1.8' || exit 1
@@ -29,7 +30,7 @@ rm -rf build && meson setup build -Dprefix=/opt/xlibre-master -Dxorg=true -Dxnes
     echo "step $step: $cur BUILD-FAIL -> skip"
     out=$(ssh $GUEST 'cd /root/xlibre-master && git bisect skip 2>&1')
   else
-    res=$($PROBE "step$step-$cur")
+    res=$("$PROBE" "$PROBE_VM" "$GUEST" "step$step-$cur")
     echo "$res"
     n=$(echo "$res" | sed -n 's/.*FLUSHES=\([0-9]*\).*/\1/p')
     sess=$(echo "$res" | sed -n 's/.*SESSION=\(\w*\).*/\1/p')
@@ -52,6 +53,6 @@ rm -rf build && meson setup build -Dprefix=/opt/xlibre-master -Dxorg=true -Dxnes
     echo "=== BISECT STUCK (skips)"; break
   fi
 done
-# restore known-good server for James
+# restore the known-good production server
 ssh $GUEST 'printf "[X11]\nServerPath=/usr/local/bin/Xorg\nServerArguments=-nolisten tcp\n" > /etc/sddm.conf.d/10-xlibre.conf; rm -f /etc/sddm.conf.d/20-autologin-bisect.conf; dinitctl restart sddm'
 echo "=== restored 25.1.8 + autologin removed"

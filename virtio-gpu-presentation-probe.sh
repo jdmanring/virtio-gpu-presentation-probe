@@ -23,9 +23,10 @@
 #   SESSION_PROC  process that marks the session as up  (default kwin_x11)
 #   XAUTH_GLOB    guest glob for the session xauthority (default /tmp/xauth_*, SDDM's)
 #   DAMAGE_CMD    guest command generating screen damage for the window; the default
-#                 drives glxgears on X11 DISPLAY=:0 via XAUTH_GLOB. For a Wayland
-#                 guest session point this inside the session, e.g.:
-#                 DAMAGE_CMD='sudo -u me env WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 timeout 32 vkcube-wayland'
+#                 drives glxgears on X11 DISPLAY=:0 via XAUTH_GLOB. Must outlive the
+#                 window: use `timeout <window+2>` matching your window-seconds. For
+#                 a Wayland guest session point it inside the session, e.g.:
+#                 DAMAGE_CMD='sudo -u me env WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 timeout 32 eglgears_wayland'
 #   THRESHOLD     events/window counted as presenting   (default 100)
 #
 # One-time host setup (the only step the script cannot do for itself):
@@ -48,11 +49,17 @@ DAMAGE_CMD=${DAMAGE_CMD:-"XAUTH=\$(ls -t $XAUTH_GLOB 2>/dev/null | head -1); DIS
 
 [ -r "$LOG" ] || { echo "ERROR: $LOG not readable (setfacl needed, see header)" >&2; exit 2; }
 
-# arm the trace event (idempotent)
+# 4-style fast guest reachability check: distinguish "unreachable" from "no session"
+if ! ssh -o ConnectTimeout=5 -o BatchMode=yes "$GUEST" true 2>/dev/null; then
+  echo "ERROR: guest $GUEST unreachable over ssh" >&2; exit 2
+fi
+
+# arm the trace event (idempotent), disarm on exit so the QEMU log stops growing
 if ! virsh --connect "$VIRSH_URI" qemu-monitor-command --hmp "$VM" \
       "trace-event virtio_gpu_cmd_res_flush on" >/dev/null 2>&1; then
   echo "ERROR: cannot arm trace event on $VM via $VIRSH_URI" >&2; exit 2
 fi
+trap 'virsh --connect "$VIRSH_URI" qemu-monitor-command --hmp "$VM" "trace-event virtio_gpu_cmd_res_flush off" >/dev/null 2>&1' EXIT
 
 # wait for the graphical session (up to 60 s)
 up=down
@@ -71,6 +78,9 @@ sleep 1
 start=$(wc -l < "$LOG")
 sleep "$WIN"
 end=$(wc -l < "$LOG")
+if [ "$end" -lt "$start" ]; then
+  echo "ERROR: $LOG shrank during the window (rotated/truncated) — rerun" >&2; exit 2
+fi
 n=$(sed -n "$((start+1)),${end}p" "$LOG" | grep -c virtio_gpu_cmd_res_flush)
 
 echo "$LABEL FLUSHES=$n RATE=$((n/WIN))/s SESSION=$up"

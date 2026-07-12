@@ -10,7 +10,7 @@ actually presenting frames to the host, or does it only think it is?
 
 On guests configured with `virtio-gpu-gl`/`virtio-vga-gl` and `blob=on` (required for
 Venus/Vulkan and OpenGL 4.6 per the
-[QEMU virtio-gpu documentation](https://www.qemu.org/docs/master/system/devices/virtio-gpu.html)),
+[QEMU virtio-gpu documentation](https://www.qemu.org/docs/master/system/devices/virtio/virtio-gpu.html)),
 none of the usual inspection methods work:
 
 - `virsh screenshot` and QMP `screendump` fail with `no surface`. Blob resources scan
@@ -123,9 +123,10 @@ just the happy one:
 | exit 2, unknown domain | wrong VM name | trace-arm error to stderr |
 | exit 2, no session | greeter only, no session process | `FLUSHES=2250 SESSION=down` |
 
-The last row is why the session gate exists: an SDDM greeter alone presents at
-~75 events/s, so a flush count without the session check would call a dead login
-loop "good". The count is still printed; the verdict is withheld.
+The last row is why the session gate exists: an SDDM greeter alone can present at
+up to ~75 events/s while animating (it measures 0 when static), so a flush count
+without the session check could call a dead login loop "good". The count is still
+printed; the verdict is withheld.
 
 ## Example
 
