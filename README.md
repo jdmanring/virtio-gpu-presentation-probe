@@ -9,7 +9,8 @@ actually presenting frames to the host, or does it only think it is?
 ## Problem
 
 On guests configured with `virtio-gpu-gl`/`virtio-vga-gl` and `blob=on` (required for
-Venus/Vulkan and OpenGL 4.6, increasingly the default for accelerated Linux guests),
+Venus/Vulkan and OpenGL 4.6 per the
+[QEMU virtio-gpu documentation](https://www.qemu.org/docs/master/system/devices/virtio-gpu.html)),
 none of the usual inspection methods work:
 
 - `virsh screenshot` and QMP `screendump` fail with `no surface`. Blob resources scan
@@ -82,9 +83,11 @@ unless you replace `DAMAGE_CMD`.
 Checked before writing this (2026-07-12), and again before publishing:
 
 - **openQA** and **Avocado-VT**, the two established VM screen-testing frameworks,
-  both watch the guest screen through QEMU's screendump/VNC frame path. On a blob-GL
-  domain that path is the thing that's broken; they also answer a different question
-  (does the screen match a reference) than this one (is presentation traffic flowing).
+  watch the guest screen through QEMU's display capture (VNC framebuffer matching and
+  screendump respectively). The screendump side is verified broken on blob-GL domains
+  (this repo's origin case); the VNC framebuffer path was not tested here and may or
+  may not survive blob scanouts. Either way both answer a different question (does
+  the screen match a reference) than this one (is presentation traffic flowing).
 - **QEMU itself** has no screendump readback for blob/dmabuf scanouts. The
   blob-scanout series added display support without a readback path. A screendump
   fix in QEMU is the right long-term answer and has been requested; even with it,
