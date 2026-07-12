@@ -49,9 +49,9 @@ DAMAGE_CMD=${DAMAGE_CMD:-"XAUTH=\$(ls -t $XAUTH_GLOB 2>/dev/null | head -1); DIS
 
 [ -r "$LOG" ] || { echo "ERROR: $LOG not readable (setfacl needed, see header)" >&2; exit 2; }
 
-# 4-style fast guest reachability check: distinguish "unreachable" from "no session"
+# fail-fast guest reachability check: distinguish "unreachable" from "no session"
 if ! ssh -o ConnectTimeout=5 -o BatchMode=yes "$GUEST" true 2>/dev/null; then
-  echo "ERROR: guest $GUEST unreachable over ssh" >&2; exit 2
+  echo "ERROR: guest $GUEST unreachable over ssh (or no key-based auth — the probe needs it)" >&2; exit 2
 fi
 
 # arm the trace event (idempotent), disarm on exit so the QEMU log stops growing
@@ -62,12 +62,14 @@ fi
 trap 'virsh --connect "$VIRSH_URI" qemu-monitor-command --hmp "$VM" "trace-event virtio_gpu_cmd_res_flush off" >/dev/null 2>&1' EXIT
 
 # wait for the graphical session (up to 60 s)
+echo "waiting for guest session ($SESSION_PROC, up to 60 s)..." >&2
 up=down
 for _ in $(seq 30); do
   # shellcheck disable=SC2029  # client-side expansion of SESSION_PROC is intended
   if ssh "$GUEST" "pgrep -x $SESSION_PROC >/dev/null" 2>/dev/null; then up=up; break; fi
   sleep 2
 done
+echo "session $up; settling 10 s..." >&2
 sleep 10  # settle: let the login-transition flush burst pass
 
 # damage generator for the whole window
@@ -75,6 +77,7 @@ sleep 10  # settle: let the login-transition flush burst pass
 ssh "$GUEST" "($DAMAGE_CMD) >/dev/null 2>&1 &" 2>/dev/null
 sleep 1
 
+echo "measuring ${WIN}s window..." >&2
 start=$(wc -l < "$LOG")
 sleep "$WIN"
 end=$(wc -l < "$LOG")

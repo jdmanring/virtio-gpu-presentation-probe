@@ -24,7 +24,7 @@ none of the usual inspection methods work:
   during a bisect.
 
 The failure mode is real, not hypothetical. This probe was written to bisect an X
-server regression (XLibre commit `ad1d4a28`) where kwin composited and rendered
+server regression ([XLibre commit `ad1d4a28`](https://github.com/X11Libre/xserver/commit/ad1d4a28da71e58448707c62c167633630324186)) where kwin composited and rendered
 normally but the modesetting driver never flushed a frame to the scanout. Every
 screenshot mechanism reported a healthy desktop. The screen was black.
 
@@ -62,7 +62,14 @@ the probe exits 2):
 Then (the script arms the QEMU trace event itself on every run):
 
     ./virtio-gpu-presentation-probe.sh <vm-name> root@<guest-ip> [label] [window-seconds]
+    # prints (after ~45-100 s; progress goes to stderr):
     myvm FLUSHES=1800 RATE=60/s SESSION=up
+
+The method assumes QEMU was built with the log trace backend (on by default in
+distro builds) and that the domain logs through virtlogd to the usual file. If a
+guest you can see working reads FLUSHES=0, check `virsh qemu-monitor-command --hmp
+<vm> "info trace-events" | grep res_flush` shows state 1 and that the log file is
+growing — a missing trace backend would otherwise read as a false "not presenting".
 
 Exit codes are part of the contract: 0 presenting, 1 not presenting, 2 setup or
 session failure. That makes it usable directly as a `git bisect run` oracle or a CI
@@ -75,8 +82,15 @@ script header: `VIRSH_URI` (non-system libvirt), `QEMU_LOG` (nonstandard log pat
 Wayland guest sessions (an example is in the header). `THRESHOLD` sets the
 presenting cutoff (default 100 events/window against a measured signal of ~1800 vs 0).
 
-Requirements in the guest: reachable sshd, and glxgears (mesa-demos/mesa-utils)
+Requirements in the guest: reachable sshd with key-based auth, and glxgears (mesa-demos/mesa-utils)
 unless you replace `DAMAGE_CMD`.
+
+What a bad verdict tells you: exit 1 with the session up means frames are being
+rendered guest-side but no present command crosses the virtio transport — suspect
+the guest's presentation path (DDX/modesetting driver, compositor present path),
+not virglrenderer or QEMU display code, and attach the probe line plus the guest's
+X/compositor log to the bug. Exit 0 with a black viewer means the guest IS
+presenting — suspect the host viewer/display channel instead.
 
 ## Why not an existing tool
 

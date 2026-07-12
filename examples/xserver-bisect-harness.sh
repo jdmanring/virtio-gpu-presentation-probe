@@ -1,21 +1,22 @@
 #!/bin/bash
 # Automated bisect of XLibre presentation regression on chimera.
 # Range: xlibre-xserver-25.1.8 (good) .. 9a8fcbd (bad). Probe: virtio flush count.
+# This run converged on ad1d4a28 as the first bad commit (see the repo README).
 set -u
-GUEST=root@192.168.122.21
+GUEST=${GUEST:-root@192.168.122.21}
 PROBE=${PROBE:-$(dirname "$0")/../virtio-gpu-presentation-probe.sh}
 PROBE_VM=${PROBE_VM:-chimera}
 THRESH=100   # good >= THRESH flushes/30s (calibration: good=1801, bad=0)
 
-ssh $GUEST 'cd /root/xlibre-master && git bisect reset >/dev/null 2>&1; git bisect start 9a8fcbd xlibre-xserver-25.1.8' || exit 1
+ssh "$GUEST" 'cd /root/xlibre-master && git bisect reset >/dev/null 2>&1; git bisect start 9a8fcbd xlibre-xserver-25.1.8' || exit 1
 # ensure SDDM points at the bisect prefix for the whole run
-ssh $GUEST 'printf "[X11]\nServerPath=/opt/xlibre-master/bin/Xorg\nServerArguments=-nolisten tcp\n" > /etc/sddm.conf.d/10-xlibre.conf'
+ssh "$GUEST" 'printf "[X11]\nServerPath=/opt/xlibre-master/bin/Xorg\nServerArguments=-nolisten tcp\n" > /etc/sddm.conf.d/10-xlibre.conf'
 
 for step in $(seq 1 14); do
-  cur=$(ssh $GUEST 'cd /root/xlibre-master && git rev-parse --short HEAD')
+  cur=$(ssh "$GUEST" 'cd /root/xlibre-master && git rev-parse --short HEAD')
   echo "=== step $step: $cur"
   # build: apply musl osdep fix if this commit has the broken pattern, then full build
-  ssh $GUEST 'cd /root/xlibre-master && git checkout -- os/osdep.h 2>/dev/null; python3 - <<EOF
+  ssh "$GUEST" 'cd /root/xlibre-master && git checkout -- os/osdep.h 2>/dev/null; python3 - <<EOF
 p="os/osdep.h"
 try: s=open(p).read()
 except FileNotFoundError: raise SystemExit
@@ -28,7 +29,7 @@ rm -rf build && meson setup build -Dprefix=/opt/xlibre-master -Dxorg=true -Dxnes
   build_rc=$?
   if [ $build_rc -ne 0 ]; then
     echo "step $step: $cur BUILD-FAIL -> skip"
-    out=$(ssh $GUEST 'cd /root/xlibre-master && git bisect skip 2>&1')
+    out=$(ssh "$GUEST" 'cd /root/xlibre-master && git bisect skip 2>&1')
   else
     res=$("$PROBE" "$PROBE_VM" "$GUEST" "step$step-$cur")
     echo "$res"
@@ -36,17 +37,17 @@ rm -rf build && meson setup build -Dprefix=/opt/xlibre-master -Dxorg=true -Dxnes
     sess=$(echo "$res" | sed -n 's/.*SESSION=\(\w*\).*/\1/p')
     if [ "$sess" != "up" ]; then
       echo "step $step: session failed to start -> skip"
-      out=$(ssh $GUEST 'cd /root/xlibre-master && git bisect skip 2>&1')
+      out=$(ssh "$GUEST" 'cd /root/xlibre-master && git bisect skip 2>&1')
     elif [ "${n:-0}" -ge $THRESH ]; then
-      out=$(ssh $GUEST 'cd /root/xlibre-master && git bisect good 2>&1')
+      out=$(ssh "$GUEST" 'cd /root/xlibre-master && git bisect good 2>&1')
     else
-      out=$(ssh $GUEST 'cd /root/xlibre-master && git bisect bad 2>&1')
+      out=$(ssh "$GUEST" 'cd /root/xlibre-master && git bisect bad 2>&1')
     fi
   fi
   echo "$out" | tail -3
   if echo "$out" | grep -q "is the first bad commit"; then
     echo "=== BISECT COMPLETE"
-    ssh $GUEST 'cd /root/xlibre-master && git bisect log | tail -20; git show --stat $(git bisect log | grep -o "first bad commit.*" | head -1 | grep -oE "[0-9a-f]{7,40}") 2>/dev/null | head -30'
+    ssh "$GUEST" 'cd /root/xlibre-master && git bisect log | tail -20; git show --stat $(git bisect log | grep -o "first bad commit.*" | head -1 | grep -oE "[0-9a-f]{7,40}") 2>/dev/null | head -30'
     break
   fi
   if echo "$out" | grep -qi "only skipped commits\|cannot bisect"; then
@@ -54,5 +55,5 @@ rm -rf build && meson setup build -Dprefix=/opt/xlibre-master -Dxorg=true -Dxnes
   fi
 done
 # restore the known-good production server
-ssh $GUEST 'printf "[X11]\nServerPath=/usr/local/bin/Xorg\nServerArguments=-nolisten tcp\n" > /etc/sddm.conf.d/10-xlibre.conf; rm -f /etc/sddm.conf.d/20-autologin-bisect.conf; dinitctl restart sddm'
+ssh "$GUEST" 'printf "[X11]\nServerPath=/usr/local/bin/Xorg\nServerArguments=-nolisten tcp\n" > /etc/sddm.conf.d/10-xlibre.conf; rm -f /etc/sddm.conf.d/20-autologin-bisect.conf; dinitctl restart sddm'
 echo "=== restored 25.1.8 + autologin removed"
