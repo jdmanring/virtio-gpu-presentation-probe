@@ -1,70 +1,100 @@
 # virtio-presentation-probe
 
-**An objective answer to "is my GL-accelerated KVM guest actually displaying anything?"**
+Answers one question about a QEMU/KVM guest with accelerated graphics: is the guest
+actually presenting frames to the host, or does it only think it is?
 
-## The problem
+## Problem
 
-On QEMU/KVM guests with accelerated graphics (`virtio-vga-gl` / `virtio-gpu-gl` with
-`blob=on`, typically paired with an `egl-headless` display), every conventional way of
-checking what the guest shows is broken or misleading:
+On guests configured with `virtio-gpu-gl`/`virtio-vga-gl` and `blob=on` (required for
+Venus/Vulkan and OpenGL 4.6, increasingly the default for accelerated Linux guests),
+none of the usual inspection methods work:
 
-- `virsh screenshot` / QMP `screendump` fail with **"no surface"** — blob resources scan out
-  via dmabuf and never populate the main-memory display surface screendump reads.
-- **In-guest screenshots** (`xwd`, `import`, compositor screenshots) show the *rendered*
-  desktop even when the host never receives a frame — they cannot distinguish
-  "renders-but-never-presents" from "working".
-- Eyeballing a viewer window doesn't scale, can't run in CI, and can't drive a `git bisect`.
+- `virsh screenshot` and QMP `screendump` fail with `no surface`. Blob resources scan
+  out through dmabuf and never populate the main-memory display surface that
+  screendump reads. This also breaks anything built on screendump.
+- Screenshots taken inside the guest (`xwd`, `import`, compositor tools) are worse
+  than useless for this question: a guest can render every frame correctly to its own
+  memory and never present one. The in-guest screenshot shows a perfect desktop while
+  the host shows black and a mouse cursor.
+- A human looking at the viewer window works, but not in CI, and not 9 times in a row
+  during a bisect.
 
-This class of failure is real: an X server or compositor can render every frame correctly to
-guest memory while never issuing the command that presents it to the host. The screen shows
-black plus a working hardware-cursor plane. (Origin case: an XLibre X-server regression that
-this probe bisected unattended in 9 steps — a bug invisible to every screenshot mechanism.)
+The failure mode is real, not hypothetical. This probe was written to bisect an X
+server regression (XLibre commit `ad1d4a28`) where kwin composited and rendered
+normally but the modesetting driver never flushed a frame to the scanout. Every
+screenshot mechanism reported a healthy desktop. The screen was black.
 
-## The idea
+## How it works
 
-Count QEMU's `virtio_gpu_cmd_res_flush` trace events — the literal *"guest asks host to
-present this rectangle"* command — over a measurement window, while a damage generator
-(glxgears) runs in the guest session so the desktop isn't idle-static.
+QEMU has a trace event, `virtio_gpu_cmd_res_flush`, that fires once per
+RESOURCE_FLUSH command — the guest telling the host "present this rectangle". The
+probe enables the event, runs `glxgears` in the guest session so the screen is not
+idle-static, and counts events over a 30-second window read from the libvirt QEMU
+log.
 
-Measured at the virtio boundary, host side. Calibration from the origin case:
-**presenting session ≈ 1800 flushes/30 s; broken session = 0.** The signal is unambiguous.
+Measured numbers from the origin case, identical guest and configuration:
+
+    working session:  ~1800 events / 30 s
+    broken session:       0 events / 30 s
+
+The count is taken on the host, at the virtio transport, after the point where the
+guest's own view of the world can lie to you.
 
 ## Usage
 
-```
-# one-time per QEMU process:
-sudo setfacl -m u:$USER:r /var/log/libvirt/qemu/<vm>.log
-virsh qemu-monitor-command --hmp <vm> "trace-event virtio_gpu_cmd_res_flush on"
+One-time per QEMU process (trace state and the log ACL both die with the process;
+virtlogd also recreates the log file on reopen, which silently drops the ACL):
 
-./vm-presentation-probe.sh <vm-name> root@<guest-ip> [label] [window-seconds]
-# -> "label FLUSHES=1801 SESSION=up"
-```
+    sudo setfacl -m u:$USER:r /var/log/libvirt/qemu/<vm>.log
+    virsh qemu-monitor-command --hmp <vm> "trace-event virtio_gpu_cmd_res_flush on"
 
-Caveats (documented in the script header): the log ACL dies whenever virtlogd recreates the
-file; trace state dies with the QEMU process; guest needs sshd + glxgears; session detection
-currently looks for kwin_x11 (adapt for other WMs).
+Then:
 
-## Prior art (researched 2026-07-12 — why this exists)
+    ./vm-presentation-probe.sh <vm-name> root@<guest-ip> [label] [window-seconds]
+    myvm FLUSHES=1801 SESSION=up
 
-- **QEMU screendump for blob/dmabuf scanouts:** does not exist; the blob-scanout patch series
-  (Collabora) added display support but no readback path. A screendump GL-readback feature is
-  the *proper* long-term QEMU fix — this probe is complementary even then, because it measures
-  presentation *traffic*, which a screenshot of a static-but-correct screen cannot.
-- **IGT / DRM CRC checks:** checksum frames on real display hardware, guest-side — wrong side
-  of the boundary for this failure (the guest believes it presented).
-- **In-guest kernel tracing (ftrace on virtio_gpu):** observes the same commands guest-side;
-  viable but requires guest kernel debugfs and still trusts the guest's view of the transport.
-  Host-side QEMU tracing observes what actually arrived.
-- **Forum state of the art** for "virgl black screen" is manual eyeballing and config
-  roulette (Arch BBS 264920/302370, Gentoo, et al.). No instrument found.
+Requirements in the guest: sshd reachable as root (or adapt), glxgears
+(mesa-demos/mesa-utils). The session-up check currently waits for `kwin_x11`; change
+one pgrep if your guest runs something else.
 
-## Example: unattended git-bisect harness
+## Why not an existing tool
 
-`examples/xserver-bisect-harness.sh` — the origin use case: bisecting an X server regression
-inside a guest, using this probe as the good/bad oracle (build → SDDM autologin → probe →
-`git bisect good|bad`), zero human eyeballs. Paths/options are specific to that hunt; treat
-as a template.
+Checked before writing this (2026-07-12), and again before publishing:
+
+- **openQA** and **Avocado-VT**, the two established VM screen-testing frameworks,
+  both watch the guest screen through QEMU's screendump/VNC frame path. On a blob-GL
+  domain that path is the thing that's broken; they also answer a different question
+  (does the screen match a reference) than this one (is presentation traffic flowing).
+- **QEMU itself** has no screendump readback for blob/dmabuf scanouts. The
+  blob-scanout series added display support without a readback path. A screendump
+  fix in QEMU is the right long-term answer and has been requested; even with it,
+  a screenshot of a static-but-correct screen cannot distinguish "presenting" from
+  "presented once and stopped", which the event rate can.
+- **IGT/DRM CRC** checks run on the guest side of the boundary, where this failure
+  is invisible by construction.
+- **In-guest ftrace** on the virtio_gpu driver observes the same commands, but from
+  the side that trusts the guest kernel's view of the transport.
+- Searching GitHub for the trace event name finds hypervisor source code (QEMU,
+  crosvm, kernel headers) and no tooling.
+
+The need is easy to document: "virgl/GL guest shows black screen, how do I tell
+what's wrong" threads recur for years with no better advice than toggling settings
+(Arch BBS [264920](https://bbs.archlinux.org/viewtopic.php?id=264920),
+[302370](https://bbs.archlinux.org/viewtopic.php?id=302370),
+[Gentoo](https://forums.gentoo.org/viewtopic-p-8467678.html),
+[UTM #4941](https://github.com/utmapp/UTM/issues/4941),
+[cockpit-machines #547](https://github.com/cockpit-project/cockpit-machines/discussions/547)).
+The honest answer to most of them starts with the question this tool answers.
+
+## Example
+
+`examples/xserver-bisect-harness.sh` is the origin use case: an unattended
+`git bisect` of an X server inside a guest, using the probe as the good/bad oracle
+(build, display-manager restart into an autologin session, probe, `git bisect
+good|bad`). It found the regressing commit in 9 steps with no one watching the
+screen. Paths and meson options in it are specific to that hunt; treat it as a
+template.
 
 ## License
 
-MIT (see LICENSE).
+MIT.
