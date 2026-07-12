@@ -96,6 +96,24 @@ what's wrong" threads recur for years with no better advice than toggling settin
 [cockpit-machines #547](https://github.com/cockpit-project/cockpit-machines/discussions/547)).
 The honest answer to most of them starts with the question this tool answers.
 
+## Test coverage
+
+Every path was exercised end-to-end against a live libvirt domain (2026-07-12), not
+just the happy one:
+
+| path | how it was produced | result |
+|---|---|---|
+| exit 0, X11 session | working X server (XLibre 25.2.0), Plasma X11 | `FLUSHES=1801 RATE=60/s SESSION=up` |
+| exit 0, Wayland session | Plasma Wayland, `SESSION_PROC=kwin_wayland`, `DAMAGE_CMD=eglgears_wayland` | `FLUSHES=1801 RATE=60/s SESSION=up` |
+| exit 1, real failure | X server built at the regressing commit (renders, never presents) | `FLUSHES=0 RATE=0/s SESSION=up` |
+| exit 2, unreadable log | `QEMU_LOG=/nonexistent` | error to stderr |
+| exit 2, unknown domain | wrong VM name | trace-arm error to stderr |
+| exit 2, no session | greeter only, no session process | `FLUSHES=2250 SESSION=down` |
+
+The last row is why the session gate exists: an SDDM greeter alone presents at
+~75 events/s, so a flush count without the session check would call a dead login
+loop "good". The count is still printed; the verdict is withheld.
+
 ## Example
 
 `examples/xserver-bisect-harness.sh` is the origin use case: an unattended
