@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
 # Automated bisect of XLibre presentation regression on chimera.
 # Range: xlibre-xserver-25.1.8 (good) .. 9a8fcbd (bad). Probe: virtio flush count.
 # This run converged on ad1d4a28 as the first bad commit (see the repo README).

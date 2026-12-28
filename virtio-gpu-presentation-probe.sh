@@ -41,10 +41,15 @@
 # is done by the script on every run; trace state dying with the QEMU process is
 # therefore harmless.
 set -u
-VM=${1:?vm name}
-GUEST=${2:?guest ssh target, e.g. root@192.168.122.21}
+# Exit 1 is a verdict, so a wrong call must not end with it.
+if [ $# -lt 2 ] || [ -z "$1" ] || [ -z "$2" ]; then
+  echo "Usage: $0 <vm-name> <guest-ssh> [label] [window-seconds]" >&2; exit 2
+fi
+VM=$1
+GUEST=$2
 LABEL=${3:-$VM}
 WIN=${4:-30}
+case $WIN in ''|*[!0-9]*|0*) echo "ERROR: window-seconds must be a positive integer (got '$WIN')" >&2; exit 2;; esac
 VIRSH_URI=${VIRSH_URI:-qemu:///system}
 LOG=${QEMU_LOG:-/var/log/libvirt/qemu/$VM.log}
 SESSION_PROC=${SESSION_PROC:-kwin_x11}
@@ -53,7 +58,8 @@ THRESHOLD=${THRESHOLD:-100}
 [ -n "${DAMAGE_CMD:-}" ] && DAMAGE_CMD_OVERRIDDEN=1  # empty string = use the default
 DAMAGE_CMD=${DAMAGE_CMD:-"XAUTH=\$(ls -t $XAUTH_GLOB 2>/dev/null | head -1); DISPLAY=:0 XAUTHORITY=\$XAUTH timeout $((WIN+2)) glxgears"}
 
-case $WIN in ''|*[!0-9]*|0) echo "ERROR: window-seconds must be a positive integer (got '$WIN')" >&2; exit 2;; esac
+
+case $THRESHOLD in ''|*[!0-9]*) echo "ERROR: THRESHOLD must be a number (got '$THRESHOLD')" >&2; exit 2;; esac
 
 [ -r "$LOG" ] || { echo "ERROR: $LOG not readable (setfacl needed, see header)" >&2; exit 2; }
 
