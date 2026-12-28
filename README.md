@@ -35,7 +35,8 @@ Do not use it
 
 ## Requirements
 
-- Host: Linux with bash, `ssh`, `setfacl` and `virsh`. Tried with QEMU 11.0.2 and libvirt 12.5.0. `virsh version` shows yours.
+- Host: Linux with bash, `ssh`, `setfacl` and `virsh`. It was tried with QEMU 11.0.2 and libvirt 12.5.0 only. Others
+  may work. `virsh version` shows yours.
 - You may control the guest: `virsh --connect qemu:///system list` shows it.
 - Guest: a user is logged in at the desktop, `ssh` works with a key and without a password, and `glxgears` is installed. The package is called
   `mesa-utils` or `mesa-demos`.
