@@ -2,6 +2,8 @@
 
 For AI assistants. Part 1 helps somebody use this script, part 2 is for changing it. Each command works by itself.
 
+The README is the home of the steps and the failure table, and Part 1 repeats them so that an assistant holding this one file needs nothing else. Repetition costs something: a row changed on one page and not the other is worse than a link, and no check here reads prose to catch it. Change the README first, then this page.
+
 ## What it is
 
 One bash script that runs on the **host** of a virtual machine and says whether the **guest** really sends frames to the host. It is for guests
@@ -50,7 +52,10 @@ curl -O https://raw.githubusercontent.com/jdmanring/virtio-gpu-presentation-prob
 bash virtio-gpu-presentation-probe.sh <vm-name> root@<guest-ip>; echo "exit code: $?"
 ```
 
-It takes 45 to 100 seconds, so allow at least 120.
+It takes 45 to 100 seconds, so allow at least 120. While it runs it switches one QEMU trace event of the
+guest on, and off again when it exits or is interrupted; a process killed outright leaves it on
+until that guest's QEMU ends. Nothing else on the host changes, and [SECURITY.md](SECURITY.md) has
+the full statement.
 
 | Exit code | Tell the person |
 |---|---|
@@ -63,7 +68,9 @@ It takes 45 to 100 seconds, so allow at least 120.
 | You see | Why | Do this |
 |---|---|---|
 | `Usage:` | the name of the guest or its address is missing | give both, as in step 4 |
-| `not readable (setfacl needed` | you may not read the log, or libvirt has made a new one | repeat step 3 |
+| `must be a positive integer` | the window is not whole seconds above 0, or it starts with 0 | give the window in whole seconds, like 30, with no leading zero |
+| `must be a number` | your `THRESHOLD` is not digits | give digits, with no sign or decimal point ([settings](docs/settings.md)) |
+| `not readable (setfacl needed` | you may not read the log, libvirt has made a new one, or the guest name is misspelt | check the name in `virsh list`, then repeat step 3 |
 | `unreachable over ssh` | the guest is off, the address is wrong, or it asks for a password | make `ssh root@<guest-ip> true` work without a password |
 | `cannot arm trace event` | wrong name, or you may not control libvirt | `virsh --connect qemu:///system list` must show the guest |
 | `default damage generator cannot run` | the guest has no `glxgears`, or its login manager is not SDDM | install `mesa-utils` or `mesa-demos`, or set `XAUTH_GLOB` ([settings](docs/settings.md)) |

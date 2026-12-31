@@ -12,7 +12,7 @@ This script answers that from the outside, by counting how often the guest hands
 - **Works where screenshots fail.** `virsh screenshot` says `no surface` on these guests.
 - **Runs unattended.** In CI, or in `git bisect run`.
 
-**State:** works. Tried on one Linux host with QEMU 11.0.2, with KDE Plasma guests on X11 and Wayland.
+**State:** works. Tried on one Linux host with QEMU 11.0.2, with KDE Plasma guests on X11 and Wayland. No known fault is open, other versions are untried, and a build without trace-event logging cannot be judged ([below](#flushes0-on-a-guest-that-works)).
 
 | You want to | Go to |
 |---|---|
@@ -68,6 +68,10 @@ Replace `<vm-name>` by the name that `virsh list` shows, and `<guest-ip>` by the
    echo "exit code: $?"
    ```
 
+   While it runs, it switches one QEMU trace event of that guest on, and off again when it exits or is
+   interrupted; a process killed outright leaves it on until that guest's QEMU ends.
+   Nothing else on the host changes, and the full statement is in [SECURITY.md](SECURITY.md).
+
    A guest that works gives about this:
 
    ```text
@@ -88,7 +92,9 @@ Never run it twice at the same time for the same guest: the one that ends first 
 | You see | Why | Do this |
 |---|---|---|
 | `Usage:` | the name of the guest or its address is missing | give both, as in step 3 |
-| `not readable (setfacl needed` | you may not read the log, or libvirt has made a new one | repeat step 2 |
+| `must be a positive integer` | the window is not whole seconds above 0, or it starts with 0 | give the window in whole seconds, like 30, with no leading zero |
+| `must be a number` | your `THRESHOLD` is not digits | give digits, with no sign or decimal point ([settings](docs/settings.md)) |
+| `not readable (setfacl needed` | you may not read the log, libvirt has made a new one, or the guest name is misspelt | check the name in `virsh list`, then repeat step 2 |
 | `unreachable over ssh` | the guest is off, the address is wrong, or it asks for a password | make `ssh root@<guest-ip> true` work without a password |
 | `cannot arm trace event` | wrong name, or you may not control libvirt | `virsh --connect qemu:///system list` must show the guest |
 | `default damage generator cannot run` | the guest has no `glxgears`, or its login manager is not SDDM | install `mesa-utils` or `mesa-demos`, or set `XAUTH_GLOB` ([settings](docs/settings.md)) |
