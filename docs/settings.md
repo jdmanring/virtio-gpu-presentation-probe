@@ -17,6 +17,8 @@
 
 One line on standard output, for example `myvm FLUSHES=1800 RATE=60/s SESSION=up`. Progress and errors go to standard error.
 
+The program writes no file, on the host or in the guest. That line is all it leaves behind, and the QEMU log it reads belongs to QEMU, which writes it whether the probe runs or not.
+
 | Exit code | Meaning | Look at |
 |---|---|---|
 | 0 | the guest presents frames | if the viewer is black, the viewer or its connection |
