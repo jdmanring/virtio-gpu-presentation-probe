@@ -1,3 +1,7 @@
 CLAUDE.md
 .claude/
 .serena/
+
+# graphify's code graph: a local, rebuildable artifact
+graphify-out/
+.graphifyignore
