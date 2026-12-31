@@ -30,6 +30,9 @@ For `git bisect run`, 0 is good and 1 is bad. Turn 2 into 125, which tells Git t
 
 ## Environment variables
 
+Each value is read from the environment. The default shown is what the script uses when you set
+nothing.
+
 | Variable | What it sets | Default |
 |---|---|---|
 | `VIRSH_URI` | the address of libvirt | `qemu:///system` |

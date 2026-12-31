@@ -98,4 +98,5 @@ against the trap lines under signals, checked both failure tables against the co
 audit can reproduce is the readings themselves: a reading is recorded with its answers and the lines that
 hold them, which is what the next reader can check.
 
-The line numbers in the first round of this record are those of the text as it stood then. The `THRESHOLD` row has moved three times on the day of this record: line 37 when the first reading was taken, 39 after the "writes no file" sentence was added above it, and 40 after that sentence was rewrapped. Find it by name in the Environment variables table, not by number.
+The line numbers in the first round of this record are those of the text as it stood then. The `THRESHOLD` row has moved three times on the day of this record: line 37 when the first reading was taken, 39 after the "writes no file" sentence was added above it, and 40 after that sentence was rewrapped, and 43 after a sentence was placed above the table. Find it by
+name in the Environment variables table, not by number.
