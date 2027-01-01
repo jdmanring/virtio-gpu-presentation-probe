@@ -5,14 +5,14 @@ Tells you whether a virtual machine with accelerated graphics really sends its p
 [![CI](https://github.com/jdmanring/virtio-gpu-presentation-probe/actions/workflows/ci.yml/badge.svg)](https://github.com/jdmanring/virtio-gpu-presentation-probe/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/github/license/jdmanring/virtio-gpu-presentation-probe)](LICENSE)
 
-The viewer window is black, but a screenshot made inside the virtual machine (the guest) looks fine. Is the guest at fault, or the viewer?
+The viewer window is black, but a screenshot inside the virtual machine (the guest) looks fine. Is the guest at fault, or the viewer?
 This script answers that from the outside, by counting how often the guest hands a picture to the host.
 
 - **A clear verdict.** One line and an exit code: presenting, not presenting, or no verdict.
 - **Works where screenshots fail.** `virsh screenshot` says `no surface` on these guests.
-- **Runs unattended.** No prompts, and one line of output, so `git bisect run` can drive it.
+- **Runs unattended.** No prompts, one line of output, and `git bisect run` can drive it.
 
-**State:** works. Tried on one Linux host with QEMU 11.0.2, and KDE Plasma guests on X11 and Wayland. No known fault is open, other versions are untried, and a build without trace-event logging cannot be judged ([below](#flushes0-on-a-guest-that-works)).
+**State:** works. Tried on one Linux host with QEMU 11.0.2, and KDE Plasma guests on X11 and Wayland. No known fault is open, other versions untried, and a build without trace-event logging cannot be judged ([below](#flushes0-on-a-guest-that-works)).
 
 | You want to | Go to |
 |---|---|
