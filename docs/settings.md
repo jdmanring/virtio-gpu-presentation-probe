@@ -62,7 +62,7 @@ Replace `<user>` by the user who is logged in, and 1000 by the number that `id -
 ## An unattended search for the faulty commit
 
 `examples/xserver-bisect-harness.sh` did the search that this script was written for: it builds an X server in the guest, starts a session,
-runs the probe, and lets `git bisect` choose the next commit. It found the faulty commit in 9 steps with nobody at the screen. Its paths and
+runs the probe, and lets `git bisect` choose the next commit. It found the faulty commit with nobody at the screen. Its paths and
 build options belong to that search, so use it as a pattern. It changes the login settings of the guest.
 
 ## What it prints while it works
