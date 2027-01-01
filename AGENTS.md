@@ -2,7 +2,12 @@
 
 For AI assistants. Part 1 helps somebody use this script, part 2 is for changing it. Each command works by itself.
 
-The README is the home of the steps and the failure table, and Part 1 repeats them so that an assistant holding this one file needs nothing else. Repetition costs something: a row changed on one page and not the other is worse than a link, and no check here reads prose to catch it. Change the README first, then this page.
+The README is the home of the steps and the failure table, and Part 1 repeats them so
+that an assistant holding this one file needs nothing else. Repetition costs
+something: a row changed on one page and not the other is worse than a link, and no
+check here reads prose to catch it.
+
+Change the README first, then this page.
 
 ## What it is
 
