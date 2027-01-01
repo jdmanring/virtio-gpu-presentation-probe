@@ -12,13 +12,13 @@ This script answers that from the outside, by counting how often the guest hands
 - **Works where screenshots fail.** `virsh screenshot` says `no surface` on these guests.
 - **Runs unattended.** In CI, or in `git bisect run`.
 
-**State:** works. Tried on one Linux host with QEMU 11.0.2, with KDE Plasma guests on X11 and Wayland. No known fault is open, other versions are untried, and a build without trace-event logging cannot be judged ([below](#flushes0-on-a-guest-that-works)).
+**State:** works. Tried on one Linux host with QEMU 11.0.2, and KDE Plasma guests on X11 and Wayland. No known fault is open, other versions are untried, and a build without trace-event logging cannot be judged ([below](#flushes0-on-a-guest-that-works)).
 
 | You want to | Go to |
 |---|---|
 | try it | [Start](#start) |
 | know whether it fits | [When to use it](#when-to-use-it) |
-| repair a problem | [If it fails](#if-it-fails) |
+| fix a problem | [If it fails](#if-it-fails) |
 | change a setting | [docs/settings.md](docs/settings.md) |
 | let an AI assistant do it | [AGENTS.md](AGENTS.md) |
 
@@ -94,7 +94,7 @@ Never run it twice at the same time for the same guest: the one that ends first 
 | `Usage:` | the name of the guest or its address is missing | give both, as in step 3 |
 | `must be a positive integer` | the window is not whole seconds above 0, or it starts with 0 | give the window in whole seconds, like 30, with no leading zero |
 | `must be a number` | your `THRESHOLD` is not digits | give digits, with no sign or decimal point ([settings](docs/settings.md)) |
-| `not readable (setfacl needed` | you may not read the log, libvirt has made a new one, or the guest name is misspelt | check the name in `virsh list`, then repeat step 2 |
+| `not readable (setfacl needed` | you may not read the log, libvirt has made a new one, or the guest name is wrong | check the name in `virsh list`, then repeat step 2 |
 | `unreachable over ssh` | the guest is off, the address is wrong, or it asks for a password | make `ssh root@<guest-ip> true` work without a password |
 | `cannot arm trace event` | wrong name, or you may not control libvirt | `virsh --connect qemu:///system list` must show the guest |
 | `default damage generator cannot run` | the guest has no `glxgears`, or its login manager is not SDDM | install `mesa-utils` or `mesa-demos`, or set `XAUTH_GLOB` ([settings](docs/settings.md)) |
@@ -122,15 +122,15 @@ the script cannot judge this guest.
 
 ## Contributing
 
-Fault reports and repairs for other login managers and desktops are welcome. Before you send a change, run these two. Both must end without an
-error, and no virtual machine is needed:
+Fault reports and fixes for other login managers and desktops are welcome. Open a pull request on GitHub;
+before you do, run these two. Both must end without an error, and no virtual machine is needed:
 
 ```sh
 shellcheck virtio-gpu-presentation-probe.sh examples/*.sh tests/*.sh
 tests/run.sh
 ```
 
-A repaired fault comes with a test in `tests/run.sh`. The script stays with virtio graphics, so changes for other graphics cards are declined.
+A fault you fix comes with a test in `tests/run.sh`. The script stays with virtio graphics, so changes for other graphics cards are declined.
 Your change comes in under the MIT license. The [code of conduct](CODE_OF_CONDUCT.md) applies.
 
 ## Security

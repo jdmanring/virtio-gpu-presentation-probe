@@ -70,7 +70,7 @@ the full statement.
 | `Usage:` | the name of the guest or its address is missing | give both, as in step 4 |
 | `must be a positive integer` | the window is not whole seconds above 0, or it starts with 0 | give the window in whole seconds, like 30, with no leading zero |
 | `must be a number` | your `THRESHOLD` is not digits | give digits, with no sign or decimal point ([settings](docs/settings.md)) |
-| `not readable (setfacl needed` | you may not read the log, libvirt has made a new one, or the guest name is misspelt | check the name in `virsh list`, then repeat step 3 |
+| `not readable (setfacl needed` | you may not read the log, libvirt has made a new one, or the guest name is wrong | check the name in `virsh list`, then repeat step 3 |
 | `unreachable over ssh` | the guest is off, the address is wrong, or it asks for a password | make `ssh root@<guest-ip> true` work without a password |
 | `cannot arm trace event` | wrong name, or you may not control libvirt | `virsh --connect qemu:///system list` must show the guest |
 | `default damage generator cannot run` | the guest has no `glxgears`, or its login manager is not SDDM | install `mesa-utils` or `mesa-demos`, or set `XAUTH_GLOB` ([settings](docs/settings.md)) |
@@ -94,4 +94,4 @@ tests/run.sh
 ```
 
 Both must pass. No virtual machine is needed, and the tests take about a minute. The exit codes 0, 1 and 2 are used by other programs, so
-their meaning never changes. A repaired fault comes with a test in `tests/run.sh`.
+their meaning never changes. A fault you fix comes with a test in `tests/run.sh`.
