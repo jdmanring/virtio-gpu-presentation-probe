@@ -37,10 +37,10 @@ Do not use it
 
 - Host: Linux with bash, `ssh`, `setfacl` and `virsh`. It was tried with QEMU 11.0.2 and libvirt 12.5.0 only. Others
   may work. `virsh version` shows yours.
-- You may control the guest: `virsh --connect qemu:///system list` shows it.
+- You can control the guest: `virsh --connect qemu:///system list` shows it.
 - Guest: a user is logged in at the desktop, `ssh` works with a key and without a password, and `glxgears` is installed. The package is called
   `mesa-utils` or `mesa-demos`.
-- Without settings it expects KDE Plasma on X11 with the login manager SDDM. For others see [docs/settings.md](docs/settings.md).
+- Without settings it expects KDE Plasma on X11 with the login manager SDDM. For others, see [docs/settings.md](docs/settings.md).
 
 ## Start
 
@@ -131,7 +131,7 @@ tests/run.sh
 ```
 
 A fault you fix comes with a test in `tests/run.sh`. The script stays with virtio graphics, so changes for other graphics cards are declined.
-Your change comes in under the MIT license. The [code of conduct](CODE_OF_CONDUCT.md) applies.
+Contributions are accepted under the MIT license. The [code of conduct](CODE_OF_CONDUCT.md) applies.
 
 ## Security
 
